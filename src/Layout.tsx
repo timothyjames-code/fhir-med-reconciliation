@@ -7,7 +7,10 @@ export function Layout({ children }: { children: ReactNode }) {
       <header className="site-header">
         <p className="kicker">Educational SMART on FHIR app</p>
         <h1>Medication reconciliation</h1>
-        <p className="subtitle">Stage 1 reads a sandbox medication list. It does not reconcile it.</p>
+        <p className="subtitle">
+          Stage 2 looks up RxNorm and shows duplicate-therapy review prompts. It does not reconcile a
+          list.
+        </p>
       </header>
       <main>
         <Disclaimer />

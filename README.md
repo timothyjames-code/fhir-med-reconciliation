@@ -2,11 +2,11 @@
 
 Educational SMART on FHIR app. It launches against the public [SMART Health IT sandbox](https://launch.smarthealthit.org/), then shows the selected patient's name, birth date, administrative gender, and the medication list returned for that patient.
 
-This is an educational tool. It is not clinical advice, and it is not a substitute for a pharmacist or prescriber. It does not check doses, interactions, duplicate therapy, renal function, or whether a medication list is complete. Do not use it to start, stop, or change a medicine.
+This is an educational tool. It is not clinical advice, and it is not a substitute for a pharmacist or prescriber. It does not check doses, interactions, renal function, or whether a medication list is complete. Stage 2 can show a review prompt when normalized active medications share a VA class. A prompt is not a conclusion that a medication should be stopped. No prompt is not a finding that the list is safe. Do not use it to start, stop, or change a medicine.
 
 ![Home page. The notice says this is not clinical advice, and the launch uses a SMART sandbox session.](docs/screenshots/home.png)
 
-![Medication table after a sandbox launch. Synthetic names only. Rows say "Not formatted yet" where a sig still has to be built from structured dose and timing.](docs/screenshots/chart.png)
+![VA class review prompts after a sandbox launch for a synthetic patient. Same-ingredient grouping is still unfinished.](docs/screenshots/review.png)
 
 Patients and medications in the sandbox are synthetic. Do not type real patient information into the sandbox or into this app. The app is not connected to a hospital EHR.
 
@@ -14,7 +14,7 @@ Patients and medications in the sandbox are synthetic. Do not type real patient 
 
 An EHR stores medications as [FHIR](https://hl7.org/fhir/R4/) resources. [SMART App Launch](https://hl7.org/fhir/smart-app-launch/) is the OAuth flow an outside app uses to ask that EHR for access in the context of one patient. Epic and Cerner both document SMART on FHIR for that kind of launch. This project runs the same shape of launch against a free public sandbox, not against those systems. Nothing here is registered as a production SMART client.
 
-Stage 1 only reads data. It does not reconcile a list. Later stages are planned below and are not built.
+Stage 1 reads the sandbox list. Stage 2 adds RxNorm normalization and VA-class review prompts. It does not reconcile a list. Later stages are planned below and are not built.
 
 ## What stage 1 shows
 
@@ -29,9 +29,36 @@ The dosage column shows `dosageInstruction.text` when any instruction has text. 
 
 The page says when a search fails, when a search is cut off, and when nothing was returned. A failed `MedicationStatement` search does not hide `MedicationRequest` results. If both searches fail, the page shows an error instead of an empty list.
 
+## RxNorm and review prompts
+
+After the FHIR list loads, the browser calls the public NIH RxNav API for each row. There is no app server in this path. On 5 Dec 2026 those endpoints responded HTTP 200 and sent `Access-Control-Allow-Origin: *`, so the page calls them directly. A serverless proxy is not used. Stage 4, when it happens, can keep these browser calls as long as RxNav still sends that header.
+
+Lookups are cached in memory for the tab. Choosing another patient reloads the page and drops the cache. A failed lookup is remembered for the tab too, so a down endpoint is not retried for the same URL. The row is marked **Not normalized**. It is left out of the checks. That is not a mark that the row is safe.
+
+For each row:
+
+1. If the FHIR coding has an all-digit RxNorm code, that RxCUI is used. `GET /REST/rxcui/{rxcui}/properties.json` must return a name. An unknown code is not normalized. The app does not then guess from the display name, because a wrong name match would attach the wrong ingredient.
+2. Otherwise the display name is sent to `GET /REST/approximateTerm.json?term={name}&maxEntries=5`. The candidate with the best rank is used. A reference that never resolved (`Medication/{id}` or "No medication on this resource") is not sent.
+3. Ingredients come from `GET /REST/rxcui/{rxcui}/related.json?tty=IN`. `tty=MIN` is also requested. A MIN is kept only when that response lists exactly one. A single ingredient often comes back related to every combination product that contains it. Those MINs are not ingredients of the row, so a list longer than one is dropped.
+4. Therapeutic class is the VA class from `GET /REST/rxclass/class/byRxcui.json?rxcui={rxcui}&relaSource=VA&rela=has_VAClass`. ATC and MED-RT also responded. ATC on a component RxCUI included combination classes (for example a thiazide tagged as a renin-inhibitor class). MED-RT returned diseases and chemicals, which is not the duplicate-therapy class this page is using. VA `has_VAClass` is the class that is shown. Duplicate class ids are collapsed. `has_VAClass_extended` is not requested.
+
+This product uses publicly available data courtesy of the U.S. National Library of Medicine (NLM), National Institutes of Health, Department of Health and Human Services; NLM is not responsible for the product and does not endorse or recommend this or any other product.
+
+NLM's RxNorm terms also say it is not NLM's intention to provide specific medical advice, and that a qualified physician should be consulted for medical advice.
+
+### Which rows are checked
+
+`active` and `on-hold` are checked, from either MedicationRequest or MedicationStatement. On-hold is still an ordered therapy that was paused. Stopped, completed, cancelled, entered-in-error, draft, intended, not-taken, unknown, and a missing status are not checked.
+
+### What a prompt means
+
+- **Same VA class.** Two or more checked rows whose RxClass VA classes share a `classId`. The panel names the class and the rows. A component RxCUI can still carry more than one VA class, including a combination class. Each shared id is shown. The page does not drop classes to make the list quieter.
+- **Same ingredient.** Not finished. `sameIngredientGroups` in `src/ingredient-groups.ts` returns `null`, and the panel says the review is not finished. See [LEARNING.md](LEARNING.md). An empty result is not shown, because that would read as "no overlap."
+
+`formatSig` is still unfinished from stage 1.
+
 ## What this does not do
 
-- It does not normalize names through RxNav, and it does not flag duplicate therapy.
 - It does not read creatinine or eGFR, and it does not check doses.
 - It does not offer a reconciliation view (continue, stop, or change).
 - It does not write to the FHIR server. The scopes are read and search only.
@@ -81,7 +108,7 @@ npm run lint
 npm run build
 ```
 
-Tests use mocked FHIR resources. They do not call the sandbox. GitHub Actions runs the same four commands on Node 22.
+Tests use mocked FHIR resources and mocked RxNav responses. They do not call the sandbox or RxNav. GitHub Actions runs the same four commands on Node 22.
 
 ## SMART launch, in plain words
 
@@ -115,15 +142,14 @@ The token is for that browser tab. Refreshing `/app` reuses it until the tab's s
 
 ## Current status
 
-Stage 1 is the SMART launch and the medication list described above. `formatSig` in `src/format-sig.ts` is a stub, with skipped tests, so that piece can be written by hand. The screen does not depend on it for dosage text.
+Stage 1 is the SMART launch and the medication list. `formatSig` is still a stub.
+
+Stage 2 is RxNorm normalization and VA-class review prompts. Same-ingredient grouping is still a stub (`sameIngredientGroups`).
 
 ## Roadmap
 
-These are not started.
-
-- **Stage 2 (planned).** RxNorm normalization through RxNav, and duplicate-therapy flags.
 - **Stage 3 (planned).** Renal-function flags that read eGFR or creatinine from Observation, and a reconciliation view.
-- **Stage 4 (planned).** Deploy to Vercel.
+- **Stage 4 (planned).** Deploy to Vercel. RxNav is called from the browser today. A deploy can keep that only while RxNav sends `Access-Control-Allow-Origin`. If that header goes away, a small serverless proxy would be the place to add it.
 
 ## Layout
 
@@ -133,6 +159,11 @@ src/smart.ts         sandbox URL, client id, scopes
 src/chart.ts         load Patient and the two medication searches
 src/parse.ts         map FHIR JSON onto the rows the page renders
 src/format-sig.ts    unfinished sig formatter
+src/rxnav.ts         RxNav client, cache, and normalization
+src/class-duplicates.ts  shared VA class groups
+src/ingredient-groups.ts unfinished same-ingredient groups
+src/review.ts        panel model
+src/FlagsPanel.tsx   review prompts
 src/display.ts       dates and the dosage fallback
 src/HomePage.tsx     launch form
 src/LaunchPage.tsx   redirect into the sandbox
