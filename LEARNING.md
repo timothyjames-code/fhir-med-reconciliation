@@ -74,3 +74,42 @@ npm run lint
 ```
 
 The GitHub Actions workflow runs those, plus `npm run build`.
+
+## Exercise: group active medications that share an ingredient
+
+A second function is unfinished: `sameIngredientGroups` in `src/ingredient-groups.ts`. Leave `formatSig` alone. Stage 2 already looks up RxNorm, reads ingredients, and flags a shared VA class. The same-ingredient groups are the piece to write.
+
+The skipped tests in `src/ingredient-groups.test.ts` are the spec. Remove `.skip` from each `it.skip` in that file, implement the function, and run `npm test`. The tests that are already running should stay passing.
+
+### What the screen does today
+
+`buildReview` calls `sameIngredientGroups` with normalized medications whose status is active or on-hold.
+
+- `null` means the function is not finished. The panel says **Same-ingredient review is not finished.** That sentence is not a finding that no ingredient is repeated.
+- An array with groups is rendered as review prompts.
+- `[]` means the check ran and no ingredient RxCUI was on more than one of those medications. The panel says that, and it still says this is not a finding that the list is free of overlap.
+
+Do not return `null` once the function is implemented. `null` is only the stub.
+
+### Contract
+
+Input is `ActiveNormalizedMed[]`. Status filtering is already done. Each item has `id`, `name`, `rxcui`, and `ingredients`. An ingredient has `rxcui`, `name`, and `tty` (`"IN"` or `"MIN"`).
+
+Return `IngredientGroup[]`.
+
+1. Build one group per ingredient RxCUI that is listed on at least two different row ids.
+2. A row that lists the same ingredient twice still contributes that row once.
+3. The same row id passed twice is still one row.
+4. Copy `tty` and the ingredient name from the first time you see that RxCUI.
+5. Each medication in the group is `{ id, name, rxcui }` from the row, not from the ingredient.
+6. Sort groups by ingredient name, then ingredient RxCUI.
+7. Sort medications in a group by name, then row id.
+8. Return `[]` when the input is empty, when every ingredient is on only one row, or when two rows share nothing.
+
+Examples the skipped tests lock in:
+
+- Prinivil and lisinopril tablets that both list IN `29046` lisinopril form one group, with the lisinopril tablet before Prinivil.
+- A lisinopril/hydrochlorothiazide combo plus a lisinopril tablet group only on lisinopril. Hydrochlorothiazide and the MIN are on one row, so they are not groups.
+- Two copies of that combo form three groups: hydrochlorothiazide, the MIN `hydrochlorothiazide / lisinopril`, and lisinopril. That is name order.
+- Listing lisinopril twice on one row does not make a group by itself.
+- `[]`, one medication, two medications with different ingredients, and the same row id twice all return `[]`.

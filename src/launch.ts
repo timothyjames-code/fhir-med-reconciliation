@@ -1,5 +1,6 @@
 import { authorize, ready } from "fhirclient/browser";
 import { loadChart, type FhirPatientClient } from "./chart";
+import { clearRxNavCache } from "./rxnav";
 import type { ChartData } from "./types";
 import { authorizeParams, isAllowedSandboxIss } from "./smart";
 
@@ -54,6 +55,7 @@ export function loadLaunchedChart(): Promise<ChartData> {
 export function returnHome(): void {
   chartPromise = null;
   launchStarted = false;
+  clearRxNavCache();
   sessionStorage.clear();
   window.location.assign("/");
 }
