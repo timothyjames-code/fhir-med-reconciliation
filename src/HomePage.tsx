@@ -21,7 +21,8 @@ export function HomePage() {
         <p>
           This app has no patient list of its own. It asks the SMART Health IT sandbox for permission,
           then reads the Patient, MedicationRequest, and MedicationStatement resources for the patient
-          you pick.
+          you pick. The <a href="/hl7">HL7 v2 demo</a> is a separate educational parser. It is not a
+          production interface engine.
         </p>
         <ol className="steps">
           <li>Click launch. The browser leaves this page and opens the sandbox.</li>

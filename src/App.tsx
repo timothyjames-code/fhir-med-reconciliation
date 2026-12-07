@@ -1,4 +1,5 @@
 import { ChartPage } from "./ChartPage";
+import { Hl7Page } from "./Hl7Page";
 import { HomePage } from "./HomePage";
 import { LaunchPage } from "./LaunchPage";
 
@@ -11,5 +12,6 @@ export function App() {
   const path = normalizePath(window.location.pathname);
   if (path === "/launch") return <LaunchPage />;
   if (path === "/app") return <ChartPage />;
+  if (path === "/hl7") return <Hl7Page />;
   return <HomePage />;
 }

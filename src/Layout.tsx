@@ -11,6 +11,14 @@ export function Layout({ children }: { children: ReactNode }) {
           Stage 2 looks up RxNorm and shows duplicate-therapy review prompts. It does not reconcile a
           list.
         </p>
+        <nav className="nav" aria-label="App">
+          <a href="/" aria-current={window.location.pathname === "/" ? "page" : undefined}>
+            Medication list
+          </a>
+          <a href="/hl7" aria-current={window.location.pathname === "/hl7" ? "page" : undefined}>
+            HL7 v2 Demo
+          </a>
+        </nav>
       </header>
       <main>
         <Disclaimer />
