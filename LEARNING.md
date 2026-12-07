@@ -113,3 +113,32 @@ Examples the skipped tests lock in:
 - Two copies of that combo form three groups: hydrochlorothiazide, the MIN `hydrochlorothiazide / lisinopril`, and lisinopril. That is name order.
 - Listing lisinopril twice on one row does not make a group by itself.
 - `[]`, one medication, two medications with different ingredients, and the same row id twice all return `[]`.
+
+## Exercise: map an ADT^A03 discharge
+
+A third function is unfinished: `applyDischarge` in `src/hl7/map.ts`. Leave `formatSig` and `sameIngredientGroups` alone.
+
+The skipped tests in `src/hl7/map.test.ts` are the spec. Remove `.skip` from each `it.skip` in that describe block, implement the function, and run `npm test`. The tests that are already running should stay passing.
+
+### What the screen does today
+
+ADT^A01 builds an Encounter with status `in-progress` and `period.start` from PV1-44. ADT^A03 calls `applyDischarge` with that encounter and the raw PV1-45 value. The stub returns the encounter unchanged, so the page says **Discharge mapping is not finished.** The segment tree still shows PV1-45.
+
+When the function sets status to `finished`, that sentence goes away.
+
+### Contract
+
+Input:
+
+- `encounter`: resourceType `"Encounter"`, status `"in-progress"`, optional `class`, optional `period.start`.
+- `dischargeTime`: the raw PV1-45 timestamp, or `null` when the field is empty.
+
+Return a new `EncounterDraft`. Do not mutate the input.
+
+1. `status` is `"finished"`.
+2. Keep `period.start` when the input has one.
+3. When `hl7Timestamp(dischargeTime)` from `src/hl7/encoding.ts` returns a string, set `period.end` to it. `20260302150000` becomes `2026-03-02T15:00:00`. Do not add a timezone.
+4. When `dischargeTime` is null or not a timestamp, do not set `period.end`.
+5. Leave `class` and `resourceType` as they were.
+
+The synthetic A03 sample in `src/hl7/samples.ts` admits at `20260301120000` and discharges at `20260302150000`. One skipped test maps that sample. The other calls `applyDischarge` with a null discharge time.

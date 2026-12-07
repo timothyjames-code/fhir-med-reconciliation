@@ -140,11 +140,30 @@ launch/patient patient/Patient.rs patient/Medication.rs patient/MedicationReques
 
 The token is for that browser tab. Refreshing `/app` reuses it until the tab's session storage is cleared or the token expires. This app does not request a refresh token, so an expired token means launching again.
 
+## HL7 v2 demo
+
+Hospitals still move a lot of registration and pharmacy traffic as HL7 version 2 messages. A message is a set of segments (MSH, PID, PV1, ORC, RXE, RXR) separated by a carriage return. Fields are separated by `|`, components by `^`, repetitions by `~`, and a few characters are written as escapes such as `\F\` for a literal `|`. FHIR is the newer resource model. An interface engine (Mirth is one commercial example) is what usually receives v2, checks it, and maps it. This page is not that engine. It does not open a port, it does not speak MLLP, and it is not a claim of production interface work.
+
+![HL7 v2 demo with a synthetic ADT^A01 message.](docs/screenshots/hl7.png)
+
+Open **HL7 v2 Demo** in the header, or go to `/hl7`. Pick a synthetic sample or paste one. The page shows the segment tree with field names for the segments it knows, a short list of missing fields this demo treats as required (MSH-9, MSH-10, MSH-12, PID-3, plus PV1-2 for ADT and ORC-1 and RXE-2 for RDE^O11), the mapped FHIR-shaped JSON, and an ACK. AA means those checks passed. AE means at least one was missing. The samples are labeled synthetic. Do not paste a real patient message.
+
+The mapping is a teaching sketch, not a full v2-to-FHIR implementation guide:
+
+- PID-3, PID-5, PID-7, and PID-8 become a Patient identifier, name, birth date, and gender.
+- PV1-2 becomes an Encounter class for three codes only: `I` inpatient, `O` ambulatory, `E` emergency. Anything else is copied through as the raw code. PV1-44 becomes `period.start`. Status for an admit is `in-progress`.
+- ADT^A03 should set status `finished` and `period.end` from PV1-45. That function is unfinished. See [LEARNING.md](LEARNING.md).
+- RDE^O11 RXE-2 and RXR-1 become a MedicationRequest. If the give code says RXNORM, the same RxNav lookup used on the medication list runs for that code or, when there is no code, for the drug name.
+
+![Synthetic RDE^O11 mapped to FHIR, with the RxNorm name from the give code.](docs/screenshots/hl7-order.png)
+
 ## Current status
 
 Stage 1 is the SMART launch and the medication list. `formatSig` is still a stub.
 
 Stage 2 is RxNorm normalization and VA-class review prompts. Same-ingredient grouping is still a stub (`sameIngredientGroups`).
+
+The HL7 v2 page is an educational demo on this branch. `applyDischarge` is still a stub. The renal-function stage below is still planned and is not this demo.
 
 ## Roadmap
 
@@ -168,4 +187,6 @@ src/display.ts       dates and the dosage fallback
 src/HomePage.tsx     launch form
 src/LaunchPage.tsx   redirect into the sandbox
 src/ChartPage.tsx    demographics and medication table
+src/hl7/             educational v2 parser, mapper, ACK, and samples
+src/Hl7Page.tsx      HL7 v2 demo page
 ```
