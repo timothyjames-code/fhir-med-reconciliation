@@ -1,20 +1,36 @@
 import { useEffect, useState } from "react";
 import { dosageDisplay, displayDate } from "./display";
 import { errorMessage } from "./errors";
+import { FlagsPanel } from "./FlagsPanel";
 import { Layout } from "./Layout";
 import { loadLaunchedChart, returnHome } from "./launch";
+import { buildReview } from "./review";
+import { normalizeMedications, sessionRxNav, type ReviewedRow } from "./rxnav";
 import type { ChartData, MedicationRow } from "./types";
+
+interface ReadyChart extends Omit<ChartData, "medications"> {
+  medications: ReviewedRow[];
+}
 
 type ChartState =
   | { kind: "loading" }
   | { kind: "error"; message: string }
-  | { kind: "ready"; chart: ChartData };
+  | { kind: "ready"; chart: ReadyChart };
 
 function displayValue(value: string | null): string {
   return value ?? "None";
 }
 
-function MedicationTable({ rows }: { rows: MedicationRow[] }) {
+function normalizationText(row: ReviewedRow): string {
+  const normalization = row.normalization;
+  if (normalization.status !== "normalized" || !normalization.rxNormName || !normalization.rxcui) {
+    return "Not normalized";
+  }
+  const matched = normalization.match === "name" ? "Matched by name. " : "From the code on the resource. ";
+  return `${matched}${normalization.rxNormName} (${normalization.rxcui})`;
+}
+
+function MedicationTable({ rows }: { rows: ReviewedRow[] }) {
   return (
     <div className="table-wrap">
       <table>
@@ -23,6 +39,7 @@ function MedicationTable({ rows }: { rows: MedicationRow[] }) {
           <tr>
             <th scope="col">Medication</th>
             <th scope="col">RxNorm code</th>
+            <th scope="col">RxNorm name</th>
             <th scope="col">Status</th>
             <th scope="col">Authored</th>
             <th scope="col">Dosage</th>
@@ -36,6 +53,14 @@ function MedicationTable({ rows }: { rows: MedicationRow[] }) {
               <tr key={row.id}>
                 <td>{row.name}</td>
                 <td className="code">{displayValue(row.rxNormCode)}</td>
+                <td>
+                  {normalizationText(row)}
+                  {row.normalization.status === "normalized" && row.normalization.ingredients.length > 0 ? (
+                    <span className="rxnorm-detail">
+                      Ingredients: {row.normalization.ingredients.map((item) => item.name).join("; ")}
+                    </span>
+                  ) : null}
+                </td>
                 <td>{displayValue(row.status)}</td>
                 <td>{displayDate(row.authoredOn)}</td>
                 <td
@@ -58,30 +83,36 @@ function MedicationTable({ rows }: { rows: MedicationRow[] }) {
   );
 }
 
-export function ChartPage({ load = loadLaunchedChart }: { load?: () => Promise<ChartData> }) {
+export function ChartPage({
+  load = loadLaunchedChart,
+  normalize = (rows: MedicationRow[]) => normalizeMedications(rows, sessionRxNav),
+}: {
+  load?: () => Promise<ChartData>;
+  normalize?: (rows: MedicationRow[]) => Promise<ReviewedRow[]>;
+}) {
   const [state, setState] = useState<ChartState>({ kind: "loading" });
 
   useEffect(() => {
     let active = true;
-    load().then(
-      (chart) => {
-        if (active) setState({ kind: "ready", chart });
-      },
-      (caught: unknown) => {
+    load()
+      .then(async (chart) => {
+        const medications = await normalize(chart.medications);
+        if (active) setState({ kind: "ready", chart: { ...chart, medications } });
+      })
+      .catch((caught: unknown) => {
         if (active) setState({ kind: "error", message: errorMessage(caught) });
-      },
-    );
+      });
     return () => {
       active = false;
     };
-  }, [load]);
+  }, [load, normalize]);
 
   return (
     <Layout>
       {state.kind === "loading" ? (
         <section className="panel">
           <p className="status" role="status">
-            Loading the patient and medications from the sandbox…
+            Loading the patient, medications, and RxNorm names…
           </p>
         </section>
       ) : null}
@@ -131,7 +162,10 @@ export function ChartPage({ load = loadLaunchedChart }: { load?: () => Promise<C
                 No MedicationRequest or MedicationStatement resources are shown for this patient.
               </p>
             ) : (
-              <MedicationTable rows={state.chart.medications} />
+              <>
+                <FlagsPanel review={buildReview(state.chart.medications)} />
+                <MedicationTable rows={state.chart.medications} />
+              </>
             )}
             <p className="actions">
               <button type="button" className="secondary" onClick={returnHome}>

@@ -251,15 +251,50 @@ th {
 }
 
 table td:nth-child(2),
-table td:nth-child(3),
 table td:nth-child(4),
-table td:nth-child(6) {
+table td:nth-child(5),
+table td:nth-child(7) {
   white-space: nowrap;
 }
 
 .pending {
   color: var(--pending);
   font-style: italic;
+}
+
+.review h3,
+.review h4,
+.review h5 {
+  margin: 0.8rem 0 0.35rem;
+}
+
+.review h3 {
+  font-size: 1.05rem;
+}
+
+.review h4,
+.review h5 {
+  font-size: 0.98rem;
+}
+
+.review ul {
+  margin: 0.35rem 0 0;
+  padding-left: 1.2rem;
+}
+
+.review-flag {
+  margin: 0.55rem 0;
+  padding: 0.7rem 0.85rem;
+  background: var(--notice);
+  border: 1px solid var(--notice-line);
+  border-radius: 8px;
+}
+
+.rxnorm-detail {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--muted);
+  font-size: 0.92rem;
 }
 
 .empty,
