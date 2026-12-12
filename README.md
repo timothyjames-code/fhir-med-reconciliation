@@ -114,9 +114,9 @@ Tests use mocked FHIR resources and mocked RxNav responses. They do not call the
 
 SMART launch is how the app gets permission to read one patient's FHIR data.
 
-1. You click **Launch SMART sandbox**. The page calls `authorize` from `fhirclient` with the sandbox FHIR base URL (`iss`), the client id, the scopes below, and a redirect path of `/app`.
+1. You click **Launch SMART sandbox**. The page calls `authorize` from `fhirclient` with the sandbox FHIR base URL (`iss`), the client id, the scopes below, and a redirect URI of `{origin}/app`. The origin is the host the page was opened on: `http://localhost:5173` in dev, or `https://<app>.vercel.app` on Vercel.
 2. The browser goes to the sandbox authorization page. The scope includes `launch/patient`, so the sandbox asks you to pick a patient.
-3. You pick a synthetic patient and accept. The sandbox redirects the browser to `http://localhost:5173/app` with a short authorization code.
+3. You pick a synthetic patient and accept. The sandbox redirects the browser to that same `/app` URL with a short authorization code.
 4. This page calls `ready`. `fhirclient` exchanges the code for an access token and stores the session in `sessionStorage`. There is no backend and no password stored by this app.
 5. The page reads the patient in context, then searches `MedicationRequest` and `MedicationStatement`. `fhirclient` adds the patient search parameter from the server's capability statement.
 
@@ -136,7 +136,7 @@ launch/patient patient/Patient.rs patient/Medication.rs patient/MedicationReques
 
 - **From this app (standalone).** Leave the FHIR base URL at the default and click launch. The sandbox asks you to pick a patient. You can paste a different Server's FHIR Base URL from the launcher instead.
 - **Standalone launch types on the launcher.** Patient Standalone Launch and Provider Standalone Launch do not open this app. They show a **Server's FHIR Base URL**. Copy it into the box on the home page. Choose FHIR R4. That replaces the default session.
-- **EHR launch types on the launcher.** For Provider EHR Launch or Patient Portal Launch, set the app launch URL to `http://localhost:5173/launch`, choose FHIR R4, and leave the patient blank if you want the picker. The launcher opens this app with `iss` and `launch` query parameters. `fhirclient` reads `launch` from that URL. The `iss` still has to be on `launch.smarthealthit.org`.
+- **EHR launch types on the launcher.** For Provider EHR Launch or Patient Portal Launch, set the app launch URL to this site's `/launch` path. The home page shows that URL for the origin you have open (`http://localhost:5173/launch` on the dev server). Choose FHIR R4, and leave the patient blank if you want the picker. The launcher opens this app with `iss` and `launch` query parameters. `fhirclient` reads `launch` from that URL. The `iss` still has to be on `launch.smarthealthit.org`.
 
 The token is for that browser tab. Refreshing `/app` reuses it until the tab's session storage is cleared or the token expires. This app does not request a refresh token, so an expired token means launching again.
 
@@ -168,7 +168,7 @@ The HL7 v2 page is an educational demo on this branch. `applyDischarge` is still
 ## Roadmap
 
 - **Stage 3 (planned).** Renal-function flags that read eGFR or creatinine from Observation, and a reconciliation view.
-- **Stage 4 (planned).** Deploy to Vercel. RxNav is called from the browser today. A deploy can keep that only while RxNav sends `Access-Control-Allow-Origin`. If that header goes away, a small serverless proxy would be the place to add it.
+- **Stage 4 (planned).** Deploy the static Vite build to Vercel. `vercel.json` rewrites client routes such as `/app`, `/launch`, and `/hl7` to `index.html`, and SMART redirect and launch URLs follow the page origin. RxNav is called from the browser today. A deploy can keep that only while RxNav sends `Access-Control-Allow-Origin`. If that header goes away, a small serverless proxy would be the place to add it.
 
 ## Layout
 

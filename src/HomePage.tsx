@@ -1,15 +1,16 @@
 import { useState } from "react";
 import { Layout } from "./Layout";
-import { DEFAULT_ISS, isAllowedSandboxIss } from "./smart";
+import { DEFAULT_ISS, LAUNCH_PATH, isAllowedSandboxIss, urlForOrigin } from "./smart";
 
 export function HomePage() {
   const [iss, setIss] = useState(DEFAULT_ISS);
   const trimmed = iss.trim();
   const allowed = isAllowedSandboxIss(trimmed);
+  const launchUrl = urlForOrigin(LAUNCH_PATH);
 
   function launch() {
     if (!allowed) return;
-    const url = new URL("/launch", window.location.origin);
+    const url = new URL(LAUNCH_PATH, window.location.origin);
     url.searchParams.set("iss", trimmed);
     window.location.assign(`${url.pathname}${url.search}`);
   }
@@ -78,8 +79,8 @@ export function HomePage() {
         <p>
           Provider EHR Launch and Patient Portal Launch do open this app. Choose FHIR R4, leave the
           patient blank if you want the picker, and set the app launch URL to{" "}
-          <code>http://localhost:5173/launch</code>. The launcher adds <code>iss</code> and{" "}
-          <code>launch</code> to that address.
+          <code>{launchUrl}</code>. The launcher adds <code>iss</code> and <code>launch</code> to
+          that address.
         </p>
       </section>
     </Layout>
