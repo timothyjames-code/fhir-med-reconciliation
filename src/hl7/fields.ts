@@ -1,0 +1,86 @@
+const FIELD_NAMES: Record<string, Record<number, string>> = {
+  MSH: {
+    1: "Field Separator",
+    2: "Encoding Characters",
+    3: "Sending Application",
+    4: "Sending Facility",
+    5: "Receiving Application",
+    6: "Receiving Facility",
+    7: "Date/Time of Message",
+    8: "Security",
+    9: "Message Type",
+    10: "Message Control ID",
+    11: "Processing ID",
+    12: "Version ID",
+  },
+  EVN: {
+    1: "Event Type Code",
+    2: "Recorded Date/Time",
+  },
+  PID: {
+    1: "Set ID",
+    2: "Patient ID",
+    3: "Patient Identifier List",
+    4: "Alternate Patient ID",
+    5: "Patient Name",
+    6: "Mother's Maiden Name",
+    7: "Date/Time of Birth",
+    8: "Administrative Sex",
+    11: "Patient Address",
+    13: "Phone Number - Home",
+  },
+  PV1: {
+    1: "Set ID",
+    2: "Patient Class",
+    3: "Assigned Patient Location",
+    4: "Admission Type",
+    7: "Attending Doctor",
+    10: "Hospital Service",
+    19: "Visit Number",
+    36: "Discharge Disposition",
+    44: "Admit Date/Time",
+    45: "Discharge Date/Time",
+  },
+  ORC: {
+    1: "Order Control",
+    2: "Placer Order Number",
+    3: "Filler Order Number",
+    5: "Order Status",
+    9: "Date/Time of Transaction",
+  },
+  RXE: {
+    1: "Quantity/Timing",
+    2: "Give Code",
+    3: "Give Amount - Minimum",
+    4: "Give Amount - Maximum",
+    5: "Give Units",
+    6: "Give Dosage Form",
+    7: "Provider's Administration Instructions",
+  },
+  RXO: {
+    1: "Requested Give Code",
+    2: "Requested Give Amount - Minimum",
+    4: "Requested Give Units",
+    5: "Requested Dosage Form",
+  },
+  RXR: {
+    1: "Route",
+    2: "Administration Site",
+    3: "Administration Device",
+    4: "Administration Method",
+  },
+  NTE: {
+    1: "Set ID",
+    2: "Source of Comment",
+    3: "Comment",
+  },
+  MSA: {
+    1: "Acknowledgment Code",
+    2: "Message Control ID",
+    3: "Text Message",
+  },
+};
+
+export function fieldName(segment: string, index: number): string {
+  return FIELD_NAMES[segment]?.[index] ?? `Field ${index}`;
+}

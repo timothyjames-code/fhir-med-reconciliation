@@ -74,3 +74,71 @@ npm run lint
 ```
 
 The GitHub Actions workflow runs those, plus `npm run build`.
+
+## Exercise: group active medications that share an ingredient
+
+A second function is unfinished: `sameIngredientGroups` in `src/ingredient-groups.ts`. Leave `formatSig` alone. Stage 2 already looks up RxNorm, reads ingredients, and flags a shared VA class. The same-ingredient groups are the piece to write.
+
+The skipped tests in `src/ingredient-groups.test.ts` are the spec. Remove `.skip` from each `it.skip` in that file, implement the function, and run `npm test`. The tests that are already running should stay passing.
+
+### What the screen does today
+
+`buildReview` calls `sameIngredientGroups` with normalized medications whose status is active or on-hold.
+
+- `null` means the function is not finished. The panel says **Same-ingredient review is not finished.** That sentence is not a finding that no ingredient is repeated.
+- An array with groups is rendered as review prompts.
+- `[]` means the check ran and no ingredient RxCUI was on more than one of those medications. The panel says that, and it still says this is not a finding that the list is free of overlap.
+
+Do not return `null` once the function is implemented. `null` is only the stub.
+
+### Contract
+
+Input is `ActiveNormalizedMed[]`. Status filtering is already done. Each item has `id`, `name`, `rxcui`, and `ingredients`. An ingredient has `rxcui`, `name`, and `tty` (`"IN"` or `"MIN"`).
+
+Return `IngredientGroup[]`.
+
+1. Build one group per ingredient RxCUI that is listed on at least two different row ids.
+2. A row that lists the same ingredient twice still contributes that row once.
+3. The same row id passed twice is still one row.
+4. Copy `tty` and the ingredient name from the first time you see that RxCUI.
+5. Each medication in the group is `{ id, name, rxcui }` from the row, not from the ingredient.
+6. Sort groups by ingredient name, then ingredient RxCUI.
+7. Sort medications in a group by name, then row id.
+8. Return `[]` when the input is empty, when every ingredient is on only one row, or when two rows share nothing.
+
+Examples the skipped tests lock in:
+
+- Prinivil and lisinopril tablets that both list IN `29046` lisinopril form one group, with the lisinopril tablet before Prinivil.
+- A lisinopril/hydrochlorothiazide combo plus a lisinopril tablet group only on lisinopril. Hydrochlorothiazide and the MIN are on one row, so they are not groups.
+- Two copies of that combo form three groups: hydrochlorothiazide, the MIN `hydrochlorothiazide / lisinopril`, and lisinopril. That is name order.
+- Listing lisinopril twice on one row does not make a group by itself.
+- `[]`, one medication, two medications with different ingredients, and the same row id twice all return `[]`.
+
+## Exercise: map an ADT^A03 discharge
+
+A third function is unfinished: `applyDischarge` in `src/hl7/map.ts`. Leave `formatSig` and `sameIngredientGroups` alone.
+
+The skipped tests in `src/hl7/map.test.ts` are the spec. Remove `.skip` from each `it.skip` in that describe block, implement the function, and run `npm test`. The tests that are already running should stay passing.
+
+### What the screen does today
+
+ADT^A01 builds an Encounter with status `in-progress` and `period.start` from PV1-44. ADT^A03 calls `applyDischarge` with that encounter and the raw PV1-45 value. The stub returns the encounter unchanged, so the page says **Discharge mapping is not finished.** The segment tree still shows PV1-45.
+
+When the function sets status to `finished`, that sentence goes away.
+
+### Contract
+
+Input:
+
+- `encounter`: resourceType `"Encounter"`, status `"in-progress"`, optional `class`, optional `period.start`.
+- `dischargeTime`: the raw PV1-45 timestamp, or `null` when the field is empty.
+
+Return a new `EncounterDraft`. Do not mutate the input.
+
+1. `status` is `"finished"`.
+2. Keep `period.start` when the input has one.
+3. When `hl7Timestamp(dischargeTime)` from `src/hl7/encoding.ts` returns a string, set `period.end` to it. `20260302150000` becomes `2026-03-02T15:00:00`. Do not add a timezone.
+4. When `dischargeTime` is null or not a timestamp, do not set `period.end`.
+5. Leave `class` and `resourceType` as they were.
+
+The synthetic A03 sample in `src/hl7/samples.ts` admits at `20260301120000` and discharges at `20260302150000`. One skipped test maps that sample. The other calls `applyDischarge` with a null discharge time.

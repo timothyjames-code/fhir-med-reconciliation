@@ -5,7 +5,8 @@ import { ChartPage } from "./ChartPage";
 import { HomePage } from "./HomePage";
 import { LaunchPage } from "./LaunchPage";
 import { DEFAULT_ISS } from "./smart";
-import type { ChartData } from "./types";
+import type { Normalization, ReviewedRow } from "./rxnav";
+import type { ChartData, MedicationRow } from "./types";
 
 const chart: ChartData = {
   patient: {
@@ -79,10 +80,24 @@ describe("LaunchPage", () => {
   });
 });
 
+function notNormalized(rows: MedicationRow[]): Promise<ReviewedRow[]> {
+  const normalization: Normalization = {
+    status: "not-normalized",
+    rxcui: null,
+    rxNormName: null,
+    tty: null,
+    match: null,
+    ingredients: [],
+    classes: [],
+    reason: "Not checked in this test.",
+  };
+  return Promise.resolve(rows.map((row) => ({ ...row, normalization })));
+}
+
 describe("ChartPage", () => {
   it("shows a loading state", () => {
     render(<ChartPage load={() => new Promise(() => {})} />);
-    expect(screen.getByRole("status")).toHaveTextContent("Loading the patient and medications");
+    expect(screen.getByRole("status")).toHaveTextContent("Loading the patient, medications, and RxNorm names");
   });
 
   it("shows an error state", async () => {
@@ -93,13 +108,13 @@ describe("ChartPage", () => {
 
   it("shows an empty medication list", async () => {
     const empty: ChartData = { ...chart, medications: [], notices: [] };
-    render(<ChartPage load={() => Promise.resolve(empty)} />);
+    render(<ChartPage load={() => Promise.resolve(empty)} normalize={notNormalized} />);
     expect(await screen.findByRole("heading", { name: "Alex Sample" })).toBeInTheDocument();
     expect(screen.getByText(/No MedicationRequest or MedicationStatement resources are shown/)).toBeInTheDocument();
   });
 
   it("shows demographics and medication fields from a parsed chart", async () => {
-    render(<ChartPage load={() => Promise.resolve(chart)} />);
+    render(<ChartPage load={() => Promise.resolve(chart)} normalize={notNormalized} />);
     expect(await screen.findByRole("heading", { name: "Alex Sample" })).toBeInTheDocument();
     expect(screen.getByText("1980-04-12")).toBeInTheDocument();
     expect(screen.getByText("female")).toBeInTheDocument();
@@ -113,5 +128,39 @@ describe("ChartPage", () => {
     expect(screen.getByText("Acetaminophen")).toBeInTheDocument();
     expect(screen.getByText("No dosage text")).toBeInTheDocument();
     expect(screen.getByText("Educational tool, not clinical advice.")).toBeInTheDocument();
+    expect(screen.getAllByText("Not normalized").length).toBeGreaterThan(0);
+  });
+
+  it("shows a VA class review prompt for normalized active medications", async () => {
+    render(
+      <ChartPage
+        load={() => Promise.resolve(chart)}
+        normalize={(rows) =>
+          Promise.resolve(
+            rows.map((row) => ({
+              ...row,
+              status: "active",
+              normalization: {
+                status: "normalized" as const,
+                rxcui: row.rxNormCode ?? "1",
+                rxNormName: row.name,
+                tty: "SCD",
+                match: "code" as const,
+                ingredients:
+                  row.id === "MedicationRequest/req-1"
+                    ? [{ rxcui: "29046", name: "lisinopril", tty: "IN" as const }]
+                    : [{ rxcui: "5487", name: "hydrochlorothiazide", tty: "IN" as const }],
+                classes: [{ classId: "CV800", name: "ACE INHIBITORS" }],
+                reason: null,
+              },
+            })),
+          )
+        }
+      />,
+    );
+    expect(await screen.findByRole("heading", { name: /shared VA class CV800/i })).toBeInTheDocument();
+    expect(screen.getByText(/prompt to look at the list/i)).toBeInTheDocument();
+    expect(screen.getAllByText("Lisinopril 10 MG Oral Tablet").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Acetaminophen").length).toBeGreaterThan(0);
   });
 });
