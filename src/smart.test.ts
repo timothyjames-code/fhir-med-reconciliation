@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { authorizeParams, DEFAULT_ISS, isAllowedSandboxIss, sandboxSimId, SCOPE } from "./smart";
+import {
+  authorizeParams,
+  DEFAULT_ISS,
+  isAllowedSandboxIss,
+  sandboxSimId,
+  SCOPE,
+  urlForOrigin,
+} from "./smart";
 
 describe("sandbox FHIR base URL", () => {
   it("builds a patient-standalone session with no patient preselected", () => {
@@ -35,13 +42,22 @@ describe("authorizeParams", () => {
   it("uses the patient-standalone session when the page has no iss", () => {
     expect(authorizeParams("")).toMatchObject({
       iss: DEFAULT_ISS,
-      redirectUri: "/app",
+      redirectUri: new URL("/app", window.location.origin).href,
       clientId: "fhir-med-reconciliation",
     });
     expect(authorizeParams("").scope).toBe(SCOPE);
     expect(SCOPE).toContain("launch/patient");
     expect(SCOPE).toContain("patient/Medication.rs");
     expect(SCOPE).not.toContain("write");
+  });
+
+  it("builds redirect and launch URLs on the caller origin", () => {
+    expect(authorizeParams("", "https://meds.vercel.app").redirectUri).toBe(
+      "https://meds.vercel.app/app",
+    );
+    expect(authorizeParams("", "http://localhost:5173").redirectUri).toBe("http://localhost:5173/app");
+    expect(urlForOrigin("/launch", "https://meds.vercel.app")).toBe("https://meds.vercel.app/launch");
+    expect(urlForOrigin("/hl7", "https://meds.vercel.app")).toBe("https://meds.vercel.app/hl7");
   });
 
   it("keeps an iss passed on the query string", () => {

@@ -58,6 +58,7 @@ export const SCOPE = [
   "patient/MedicationStatement.rs",
 ].join(" ");
 
+export const LAUNCH_PATH = "/launch";
 export const REDIRECT_PATH = "/app";
 
 export interface AuthorizeRequest {
@@ -65,6 +66,14 @@ export interface AuthorizeRequest {
   scope: string;
   redirectUri: string;
   iss: string;
+}
+
+/**
+ * Absolute URL for a same-origin route. `origin` is the host the page was
+ * opened on, so local dev and a Vercel deploy each keep their own host.
+ */
+export function urlForOrigin(path: string, origin = window.location.origin): string {
+  return new URL(path, origin).href;
 }
 
 export function sandboxIssFromSearch(search: string): string {
@@ -85,11 +94,11 @@ export function isAllowedSandboxIss(iss: string): boolean {
   }
 }
 
-export function authorizeParams(search: string): AuthorizeRequest {
+export function authorizeParams(search: string, origin = window.location.origin): AuthorizeRequest {
   return {
     clientId: CLIENT_ID,
     scope: SCOPE,
-    redirectUri: REDIRECT_PATH,
+    redirectUri: urlForOrigin(REDIRECT_PATH, origin),
     iss: sandboxIssFromSearch(search),
   };
 }

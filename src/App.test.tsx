@@ -49,6 +49,7 @@ describe("HomePage", () => {
     expect(screen.getByText(/synthetic data from the SMART Health IT sandbox/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Launch SMART sandbox" })).toBeEnabled();
     expect(screen.getByLabelText("FHIR base URL")).toHaveValue(DEFAULT_ISS);
+    expect(screen.getByText(new URL("/launch", window.location.origin).href)).toBeInTheDocument();
   });
 
   it("disables launch for a FHIR base URL outside the sandbox", async () => {
