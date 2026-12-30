@@ -7,6 +7,7 @@ import { loadLaunchedChart, returnHome } from "./launch";
 import { buildReview } from "./review";
 import { normalizeMedications, sessionRxNav, type ReviewedRow } from "./rxnav";
 import type { ChartData, MedicationRow } from "./types";
+import { countsAsActive } from "./active-status";
 
 interface ReadyChart extends Omit<ChartData, "medications"> {
   medications: ReviewedRow[];
@@ -23,18 +24,30 @@ function displayValue(value: string | null): string {
 
 function normalizationText(row: ReviewedRow): string {
   const normalization = row.normalization;
-  if (normalization.status !== "normalized" || !normalization.rxNormName || !normalization.rxcui) {
+  if (
+    normalization.status !== "normalized" ||
+    !normalization.rxNormName ||
+    !normalization.rxcui
+  ) {
     return "Not normalized";
   }
-  const matched = normalization.match === "name" ? "Matched by name. " : "From the code on the resource. ";
+  const matched =
+    normalization.match === "name"
+      ? "Matched by name. "
+      : "From the code on the resource. ";
   return `${matched}${normalization.rxNormName} (${normalization.rxcui})`;
 }
 
 function MedicationTable({ rows }: { rows: ReviewedRow[] }) {
+  const activeRows = rows.filter((row) => countsAsActive(row.status));
+  const otherRows = rows.filter((row) => !countsAsActive(row.status));
+  const sortedRows = [...activeRows, ...otherRows];
   return (
     <div className="table-wrap">
       <table>
-        <caption className="sr-only">Medications returned by the sandbox</caption>
+        <caption className="sr-only">
+          Medications returned by the sandbox
+        </caption>
         <thead>
           <tr>
             <th scope="col">Medication</th>
@@ -47,17 +60,22 @@ function MedicationTable({ rows }: { rows: ReviewedRow[] }) {
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => {
+          {sortedRows.map((row) => {
             const dosage = dosageDisplay(row.dosage, row.dosageTexts);
+
             return (
               <tr key={row.id}>
                 <td>{row.name}</td>
                 <td className="code">{displayValue(row.rxNormCode)}</td>
                 <td>
                   {normalizationText(row)}
-                  {row.normalization.status === "normalized" && row.normalization.ingredients.length > 0 ? (
+                  {row.normalization.status === "normalized" &&
+                  row.normalization.ingredients.length > 0 ? (
                     <span className="rxnorm-detail">
-                      Ingredients: {row.normalization.ingredients.map((item) => item.name).join("; ")}
+                      Ingredients:{" "}
+                      {row.normalization.ingredients
+                        .map((item) => item.name)
+                        .join("; ")}
                     </span>
                   ) : null}
                 </td>
@@ -85,7 +103,8 @@ function MedicationTable({ rows }: { rows: ReviewedRow[] }) {
 
 export function ChartPage({
   load = loadLaunchedChart,
-  normalize = (rows: MedicationRow[]) => normalizeMedications(rows, sessionRxNav),
+  normalize = (rows: MedicationRow[]) =>
+    normalizeMedications(rows, sessionRxNav),
 }: {
   load?: () => Promise<ChartData>;
   normalize?: (rows: MedicationRow[]) => Promise<ReviewedRow[]>;
@@ -97,7 +116,8 @@ export function ChartPage({
     load()
       .then(async (chart) => {
         const medications = await normalize(chart.medications);
-        if (active) setState({ kind: "ready", chart: { ...chart, medications } });
+        if (active)
+          setState({ kind: "ready", chart: { ...chart, medications } });
       })
       .catch((caught: unknown) => {
         if (active) setState({ kind: "error", message: errorMessage(caught) });
@@ -143,23 +163,31 @@ export function ChartPage({
               <dt>Patient id</dt>
               <dd className="code">{displayValue(state.chart.patient.id)}</dd>
             </dl>
-            <p className="hint">Gender is the FHIR administrative gender on the Patient resource.</p>
+            <p className="hint">
+              Gender is the FHIR administrative gender on the Patient resource.
+            </p>
           </section>
           <section className="panel" aria-labelledby="meds-heading">
             <h2 id="meds-heading">Medications</h2>
             <p className="hint">
-              MedicationRequest rows are listed first, then MedicationStatement, in the order the
-              sandbox returned them. This is not a reconciled list. As-needed flags are not shown.
-              At most 10 pages of each search are loaded.
+              MedicationRequest rows are listed first, then MedicationStatement,
+              in the order the sandbox returned them. This is not a reconciled
+              list. As-needed flags are not shown. At most 10 pages of each
+              search are loaded.
             </p>
             {state.chart.notices.map((notice) => (
-              <p key={notice.id} className={notice.tone === "warning" ? "warning" : "note"} role={notice.tone === "warning" ? "alert" : "status"}>
+              <p
+                key={notice.id}
+                className={notice.tone === "warning" ? "warning" : "note"}
+                role={notice.tone === "warning" ? "alert" : "status"}
+              >
                 {notice.text}
               </p>
             ))}
             {state.chart.medications.length === 0 ? (
               <p className="empty">
-                No MedicationRequest or MedicationStatement resources are shown for this patient.
+                No MedicationRequest or MedicationStatement resources are shown
+                for this patient.
               </p>
             ) : (
               <>
