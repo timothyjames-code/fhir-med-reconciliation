@@ -74,7 +74,9 @@ function text(value: unknown): string | null {
   return trimmed || null;
 }
 
-export function parseProperties(payload: unknown): { rxcui: string; name: string; tty: string | null } | null {
+export function parseProperties(
+  payload: unknown,
+): { rxcui: string; name: string; tty: string | null } | null {
   if (!isRecord(payload) || !isRecord(payload.properties)) return null;
   const rxcui = text(payload.properties.rxcui);
   const name = text(payload.properties.name);
@@ -84,9 +86,13 @@ export function parseProperties(payload: unknown): { rxcui: string; name: string
 
 export function parseApproximateRxcui(payload: unknown): string | null {
   if (!isRecord(payload) || !isRecord(payload.approximateGroup)) return null;
-  const candidates = asList(payload.approximateGroup.candidate).filter(isRecord);
+  const candidates = asList(payload.approximateGroup.candidate).filter(
+    isRecord,
+  );
   if (candidates.length === 0) return null;
-  const ranked = [...candidates].sort((left, right) => rank(left) - rank(right));
+  const ranked = [...candidates].sort(
+    (left, right) => rank(left) - rank(right),
+  );
   const best = ranked[0];
   return best ? text(best.rxcui) : null;
 }
@@ -98,7 +104,10 @@ function rank(candidate: Record<string, unknown>): number {
   return Number.isFinite(parsed) ? parsed : Number.MAX_SAFE_INTEGER;
 }
 
-export function parseRelated(payload: unknown, tty: "IN" | "MIN"): RxNormIngredient[] {
+export function parseRelated(
+  payload: unknown,
+  tty: "IN" | "MIN",
+): RxNormIngredient[] {
   if (!isRecord(payload) || !isRecord(payload.relatedGroup)) return [];
   const groups = asList(payload.relatedGroup.conceptGroup);
   const ingredients: RxNormIngredient[] = [];
@@ -117,7 +126,9 @@ export function parseRelated(payload: unknown, tty: "IN" | "MIN"): RxNormIngredi
 
 export function parseVaClasses(payload: unknown): TherapeuticClass[] {
   if (!isRecord(payload)) return [];
-  const list = isRecord(payload.rxclassDrugInfoList) ? payload.rxclassDrugInfoList.rxclassDrugInfo : undefined;
+  const list = isRecord(payload.rxclassDrugInfoList)
+    ? payload.rxclassDrugInfoList.rxclassDrugInfo
+    : undefined;
   const classes: TherapeuticClass[] = [];
   const seen = new Set<string>();
   for (const item of asList(list)) {
@@ -132,7 +143,9 @@ export function parseVaClasses(payload: unknown): TherapeuticClass[] {
   return classes;
 }
 
-function dedupeIngredients(ingredients: RxNormIngredient[]): RxNormIngredient[] {
+function dedupeIngredients(
+  ingredients: RxNormIngredient[],
+): RxNormIngredient[] {
   const seen = new Set<string>();
   const result: RxNormIngredient[] = [];
   for (const ingredient of ingredients) {
@@ -144,7 +157,10 @@ function dedupeIngredients(ingredients: RxNormIngredient[]): RxNormIngredient[] 
   return result;
 }
 
-export function selectIngredients(ins: RxNormIngredient[], mins: RxNormIngredient[]): RxNormIngredient[] {
+export function selectIngredients(
+  ins: RxNormIngredient[],
+  mins: RxNormIngredient[],
+): RxNormIngredient[] {
   const keptMins = mins.length === 1 ? mins : [];
   return dedupeIngredients([...ins, ...keptMins]);
 }
@@ -188,7 +204,10 @@ async function conceptDetails(
   let classesPayload: unknown;
   try {
     const parsed = parseProperties(await client.properties(rxcui));
-    if (!parsed) return notNormalized("RxNav did not return a concept for this RxNorm code.");
+    if (!parsed)
+      return notNormalized(
+        "RxNav did not return a concept for this RxNorm code.",
+      );
     properties = parsed;
     [ins, mins, classesPayload] = await Promise.all([
       client.related(properties.rxcui, "IN"),
@@ -204,23 +223,53 @@ async function conceptDetails(
     rxNormName: properties.name,
     tty: properties.tty,
     match,
-    ingredients: selectIngredients(parseRelated(ins, "IN"), parseRelated(mins, "MIN")),
+    ingredients: selectIngredients(
+      parseRelated(ins, "IN"),
+      parseRelated(mins, "MIN"),
+    ),
     classes: parseVaClasses(classesPayload),
     reason: null,
   };
 }
 
-export async function normalizeRow(row: MedicationRow, client: RxNavClient): Promise<Normalization> {
+export function nameMatchesIngredient(
+  name: string,
+  ingredients: RxNormIngredient[],
+): boolean {
+  const lowerName = name.toLowerCase();
+  return ingredients.some((ingredient) => {
+    const firstWord = ingredient.name.toLowerCase().split(" ")[0] ?? "";
+    return firstWord.length > 0 && lowerName.includes(firstWord);
+  });
+}
+
+export async function normalizeRow(
+  row: MedicationRow,
+  client: RxNavClient,
+): Promise<Normalization> {
   const code = rxNormCodeOnRow(row);
   if (code) return conceptDetails(client, code, "code");
   const name = lookupName(row);
-  if (!name) return notNormalized("There is no RxNorm code or drug name to look up.");
+  if (!name)
+    return notNormalized("There is no RxNorm code or drug name to look up.");
   try {
     const rxcui = parseApproximateRxcui(await client.approximateTerm(name));
     if (!rxcui) return notNormalized("RxNav returned no name match.");
     const normalized = await conceptDetails(client, rxcui, "name");
-    if (normalized.status === "not-normalized" && normalized.reason === "RxNav did not return a concept for this RxNorm code.") {
+    if (
+      normalized.status === "not-normalized" &&
+      normalized.reason ===
+        "RxNav did not return a concept for this RxNorm code."
+    ) {
       return notNormalized("RxNav returned a name match that had no concept.");
+    }
+    if (
+      normalized.status === "normalized" &&
+      !nameMatchesIngredient(name, normalized.ingredients)
+    ) {
+      return notNormalized(
+        "RxNav's name match did not include an ingredient from the medication name.",
+      );
     }
     return normalized;
   } catch {
@@ -228,7 +277,11 @@ export async function normalizeRow(row: MedicationRow, client: RxNavClient): Pro
   }
 }
 
-async function mapPool<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+async function mapPool<T, R>(
+  items: readonly T[],
+  limit: number,
+  fn: (item: T) => Promise<R>,
+): Promise<R[]> {
   if (items.length === 0) return [];
   const results: R[] = [];
   let next = 0;
